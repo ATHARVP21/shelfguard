@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "WorkspaceProfile": {
+      "title": "Workspace Profile",
+      "description": "User workspace configuration supporting Consumer (Household) and Business (Store/Pharmacy) modes.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the home pantry or retail store.",
+          "maxLength": 80
+        },
+        "mode": {
+          "type": "string",
+          "description": "Operating mode: consumer or business.",
+          "pattern": "^(consumer|business)$"
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency code for valuation and markdown calculations.",
+          "pattern": "^(INR|USD|EUR|GBP)$"
+        },
+        "defaultLeadDays": {
+          "type": "array",
+          "description": "Default days before expiry to trigger reminders."
+        },
+        "notifyBrowser": {
+          "type": "boolean",
+          "description": "Whether browser notifications are enabled."
+        },
+        "notifyChannelLabel": {
+          "type": "string",
+          "description": "Optional WhatsApp number or digest email label.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "name", "mode", "currency", "defaultLeadDays", "notifyBrowser", "createdAt", "updatedAt"]
+    },
+    "ExpiryItem": {
+      "title": "Expiry Item",
+      "description": "Tracked product, medicine, batch, or document with expiry date and financial valuation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "workspaceMode": {
+          "type": "string",
+          "pattern": "^(consumer|business)$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "pattern": "^(groceries|dairy|medicine|cosmetics|beverages|documents|subscriptions|other)$"
+        },
+        "entryMethod": {
+          "type": "string",
+          "pattern": "^(manual|code|barcode|ocr)$"
+        },
+        "barcode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "rawCode": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "batchNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "expiryDate": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "mfgDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^(INR|USD|EUR|GBP)$"
+        },
+        "reminderDays": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "pattern": "^(active|discounted|consumed|sold_clearance|expired_discarded)$"
+        },
+        "discountPercent": {
+          "type": "number"
+        },
+        "clearancePrice": {
+          "type": "number"
+        },
+        "recoveredValue": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "workspaceMode", "name", "category", "entryMethod", "expiryDate", "quantity", "unit", "unitPrice", "currency", "reminderDays", "status", "createdAt", "updatedAt"]
+    },
+    "SkuTemplate": {
+      "title": "SKU Catalog Template",
+      "description": "Saved barcode or custom code product metadata for instant repeat scanning.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "brand": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "pattern": "^(groceries|dairy|medicine|cosmetics|beverages|documents|subscriptions|other)$"
+        },
+        "defaultUnit": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "defaultPrice": {
+          "type": "number"
+        },
+        "defaultShelfLifeDays": {
+          "type": "number"
+        },
+        "defaultLocation": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "code", "name", "category", "defaultUnit", "defaultPrice", "updatedAt"]
+    },
+    "SubscriptionAccount": {
+      "title": "Subscription Account",
+      "description": "Server-managed user subscription tier, plan limits, and billing cycle.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "planId": {
+          "type": "string",
+          "pattern": "^(free|pro_monthly|pro_yearly|business_monthly|business_yearly|enterprise_monthly)$"
+        },
+        "billingCycle": {
+          "type": "string",
+          "pattern": "^(free|monthly|yearly)$"
+        },
+        "priceInr": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "pattern": "^(active|trialing)$"
+        },
+        "itemLimit": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["ownerId", "planId", "billingCycle", "priceInr", "status", "itemLimit", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": "WorkspaceProfile",
+      "description": "User workspace preferences and mode settings."
+    },
+    "/expiryItems/{itemId}": {
+      "schema": "ExpiryItem",
+      "description": "Tracked expiry items across consumer and business modes."
+    },
+    "/skuCatalog/{skuId}": {
+      "schema": "SkuTemplate",
+      "description": "Saved barcode and SKU product templates for instant rescan."
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": "SubscriptionAccount",
+      "description": "Server-owned subscription plan state per user."
+    }
+  }
+}

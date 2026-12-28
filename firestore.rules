@@ -1,0 +1,179 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection workspaces/{workspaceId} (ID: owner UID) -> fields: ownerId (string <=128, immutable), name (string 1..80), mode ('consumer'|'business'), currency ('INR'|'USD'|'EUR'|'GBP'), defaultLeadDays (list 1..10), notifyBrowser (bool), notifyChannelLabel (string <=120), createdAt (string <=64, immutable), updatedAt (string <=64)
+// - Collection expiryItems/{itemId} -> fields: ownerId (string <=128, immutable), workspaceMode, name (1..120), brand (<=80), category, entryMethod, barcode (<=64), rawCode (<=200), batchNumber (<=64), location (<=80), supplier (<=80), expiryDate (YYYY-MM-DD), mfgDate (<=16), quantity (number >=0), unit (1..24), unitPrice (number >=0), currency, reminderDays (list 1..10), status, notes (<=500), optional discountPercent (0..95), optional clearancePrice (>=0), optional recoveredValue (>=0), createdAt (string <=64, immutable), updatedAt (string <=64)
+// - Collection skuCatalog/{skuId} -> fields: ownerId (string <=128, immutable), code (1..64), name (1..120), brand (<=80), category, defaultUnit (1..24), defaultPrice (number >=0), defaultShelfLifeDays (number >=0), defaultLocation (<=80), updatedAt (string <=64)
+// - Collection subscriptions/{subscriptionId} (ID: owner UID, server-managed) -> fields: ownerId (string <=128), planId, billingCycle, priceInr, status, itemLimit, updatedAt
+//
+// Access Matrix:
+// - workspaces: get/list -> owner (resource.data.ownerId == request.auth.uid); create -> owner (workspaceId == request.auth.uid && ownerId == request.auth.uid); update -> owner (ownerId & createdAt immutable); delete -> owner
+// - expiryItems: get/list -> owner (resource.data.ownerId == request.auth.uid); create -> owner (ownerId == request.auth.uid); update -> owner (ownerId & createdAt immutable); delete -> owner
+// - skuCatalog: get/list -> owner (resource.data.ownerId == request.auth.uid); create -> owner (ownerId == request.auth.uid); update -> owner (ownerId immutable); delete -> owner
+// - subscriptions: get/list -> owner (resource.data.ownerId == request.auth.uid); create/update/delete -> server-only (false in client rules)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in [
+        'groceries', 'dairy', 'medicine', 'cosmetics',
+        'beverages', 'documents', 'subscriptions', 'other'
+      ];
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['INR', 'USD', 'EUR', 'GBP'];
+    }
+
+    function isValidMode(val) {
+      return val is string && val in ['consumer', 'business'];
+    }
+
+    function isValidWorkspace(data) {
+      return hasRequiredFields([
+        'ownerId', 'name', 'mode', 'currency',
+        'defaultLeadDays', 'notifyBrowser', 'notifyChannelLabel',
+        'createdAt', 'updatedAt'
+      ])
+      && hasOnlyAllowedFields([
+        'ownerId', 'name', 'mode', 'currency',
+        'defaultLeadDays', 'notifyBrowser', 'notifyChannelLabel',
+        'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+      && isValidMode(data.mode)
+      && isValidCurrency(data.currency)
+      && data.defaultLeadDays is list && data.defaultLeadDays.size() >= 1 && data.defaultLeadDays.size() <= 10
+      && data.notifyBrowser is bool
+      && data.notifyChannelLabel is string && data.notifyChannelLabel.size() <= 120
+      && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+      && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidExpiryItem(data) {
+      return hasRequiredFields([
+        'ownerId', 'workspaceMode', 'name', 'brand', 'category', 'entryMethod',
+        'barcode', 'rawCode', 'batchNumber', 'location', 'supplier',
+        'expiryDate', 'mfgDate', 'quantity', 'unit', 'unitPrice', 'currency',
+        'reminderDays', 'status', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && hasOnlyAllowedFields([
+        'ownerId', 'workspaceMode', 'name', 'brand', 'category', 'entryMethod',
+        'barcode', 'rawCode', 'batchNumber', 'location', 'supplier',
+        'expiryDate', 'mfgDate', 'quantity', 'unit', 'unitPrice', 'currency',
+        'reminderDays', 'status', 'discountPercent', 'clearancePrice',
+        'recoveredValue', 'notes', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && isValidMode(data.workspaceMode)
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.brand is string && data.brand.size() <= 80
+      && isValidCategory(data.category)
+      && data.entryMethod is string && data.entryMethod in ['manual', 'code', 'barcode', 'ocr']
+      && data.barcode is string && data.barcode.size() <= 64
+      && data.rawCode is string && data.rawCode.size() <= 200
+      && data.batchNumber is string && data.batchNumber.size() <= 64
+      && data.location is string && data.location.size() <= 80
+      && data.supplier is string && data.supplier.size() <= 80
+      && data.expiryDate is string && data.expiryDate.size() == 10 && data.expiryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+      && data.mfgDate is string && data.mfgDate.size() <= 16
+      && (data.quantity is int || data.quantity is float) && data.quantity >= 0 && data.quantity <= 1000000
+      && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+      && (data.unitPrice is int || data.unitPrice is float) && data.unitPrice >= 0 && data.unitPrice <= 10000000
+      && isValidCurrency(data.currency)
+      && data.reminderDays is list && data.reminderDays.size() >= 1 && data.reminderDays.size() <= 10
+      && data.status is string && data.status in ['active', 'discounted', 'consumed', 'sold_clearance', 'expired_discarded']
+      && (!('discountPercent' in data) || ((data.discountPercent is int || data.discountPercent is float) && data.discountPercent >= 0 && data.discountPercent <= 95))
+      && (!('clearancePrice' in data) || ((data.clearancePrice is int || data.clearancePrice is float) && data.clearancePrice >= 0 && data.clearancePrice <= 10000000))
+      && (!('recoveredValue' in data) || ((data.recoveredValue is int || data.recoveredValue is float) && data.recoveredValue >= 0 && data.recoveredValue <= 100000000))
+      && data.notes is string && data.notes.size() <= 500
+      && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+      && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidSkuTemplate(data) {
+      return hasRequiredFields([
+        'ownerId', 'code', 'name', 'brand', 'category',
+        'defaultUnit', 'defaultPrice', 'defaultShelfLifeDays',
+        'defaultLocation', 'updatedAt'
+      ])
+      && hasOnlyAllowedFields([
+        'ownerId', 'code', 'name', 'brand', 'category',
+        'defaultUnit', 'defaultPrice', 'defaultShelfLifeDays',
+        'defaultLocation', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+      && data.code is string && data.code.size() >= 1 && data.code.size() <= 64
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+      && data.brand is string && data.brand.size() <= 80
+      && isValidCategory(data.category)
+      && data.defaultUnit is string && data.defaultUnit.size() >= 1 && data.defaultUnit.size() <= 24
+      && (data.defaultPrice is int || data.defaultPrice is float) && data.defaultPrice >= 0 && data.defaultPrice <= 10000000
+      && (data.defaultShelfLifeDays is int || data.defaultShelfLifeDays is float) && data.defaultShelfLifeDays >= 0 && data.defaultShelfLifeDays <= 36500
+      && data.defaultLocation is string && data.defaultLocation.size() <= 80
+      && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    match /workspaces/{workspaceId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(workspaceId)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidWorkspace(request.resource.data);
+      allow update: if isOwner(workspaceId)
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidWorkspace(request.resource.data);
+      allow delete: if isOwner(workspaceId) && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /expiryItems/{itemId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidExpiryItem(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidExpiryItem(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /skuCatalog/{skuId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSkuTemplate(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidSkuTemplate(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow get, list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+  }
+}
